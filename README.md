@@ -4,6 +4,16 @@ An adjustable breathing guide with optional audio cues. Choose a timed pattern, 
 
 **[Open the app](https://generalgroovy.github.io/breathing-room/)**
 
+## Architecture and design
+
+The guide follows one clock. Its output drives both the animation and the audio cues. The [timing tests](tests/session.test.mjs) can advance a session by supplying timestamps without starting a browser.
+
+**From plan to cue.** [The model](model.mjs) turns settings into a plan. At each animation frame, [the app](app.mjs) calls `SessionClock.tick()` in [session.mjs](session.mjs). The snapshot uses `frameAt()` to calculate the current phase from elapsed time. The app redraws from this snapshot and only needs to trigger a sound when the phase changes.
+
+**Why a missed frame differs from a suspended tab.** A small delay simply moves the animation to the right point in the phase. A long gap pauses the session. For guided breathing, resuming uses `restartCycleAt()` to return to a cycle boundary. This avoids dropping someone into the middle of a hold after an interruption.
+
+[Module responsibilities](#small-separate-parts) · [Plan and phase tests](tests/model.test.mjs)
+
 ## Make the practice comfortable
 
 - **Slow & even by default:** 5 seconds in and 5 seconds out, with no holds—six guided cycles per minute. **Longer out** uses 4 in / 6 out; **Box** uses four equal 4-second phases. Choose the pattern that feels comfortable, without treating a slower pace or longer hold as progress.
