@@ -1,4 +1,4 @@
-import { DEFAULTS, PRESETS, normalizeSettings, restoreSettings, createPlan, formatTime } from './model.mjs';
+import { DEFAULTS, PRESETS, normalizeSettings, restoreSettings, createPlan, formatTime, restartCycleAt } from './model.mjs';
 import { SessionClock } from './session.mjs';
 import { SoftAudio } from './audio.mjs';
 import { StayAwake } from './screen.mjs';
@@ -227,7 +227,9 @@ function render(snapshot) {
   let label = 'Ready';
   let guide = ownPace ? (settings.practice === 'sigh' ? 'Gentle inhale, small top-up, easy longer exhale. Your own pace.' : 'Notice your breathing without trying to change it.') : 'Keep breaths easy. Join the guide only if comfortable.';
   let count = '';
-  if (status === 'preparing') {
+  if (status === 'idle') {
+    label = document.querySelector('.preset[aria-pressed="true"] .preset-name')?.textContent ?? 'Custom timing';
+  } else if (status === 'preparing') {
     label = 'Starting';
     guide = ownPace ? 'Nothing to match. Breathe in your own way.' : 'Breathe normally. Join any inhale when it feels easy.';
     count = settings.showSeconds && !ownPace ? Math.max(1, Math.ceil(readyRemainingMs / 1000)) : '';
@@ -263,6 +265,12 @@ function render(snapshot) {
   $('guide-note').textContent = guide;
   $('phase-count').textContent = count;
   if (status !== lastStatus) {
+    if (!guiding) {
+      const resume = status === 'paused';
+      $('setup-action').textContent = resume ? $('pause').textContent : status === 'complete' ? 'Start again' : 'Start this session';
+      const offset = resume ? restartCycleAt(plan, elapsedMs) : 0;
+      $('setup-time').textContent = formatTime(plan.durationMs - offset);
+    }
     if (status !== 'running') $('phase-announcement').textContent = `${label} ${guide}`;
     lastStatus = status;
     soundStatus();
@@ -333,6 +341,12 @@ function start() {
 }
 
 $('start').addEventListener('click', start);
+$('start-from-setup').addEventListener('click', () => {
+  start();
+  if (clock.status === 'preparing') {
+    document.querySelector('.practice-card').scrollIntoView({ block: 'center' });
+  }
+});
 $('again').addEventListener('click', start);
 $('pause').addEventListener('click', () => clock.status === 'paused' ? start() : pause());
 $('stop').addEventListener('click', () => finish());

@@ -60,6 +60,7 @@ progress::-moz-progress-bar { background: #7c9b80; border-radius: 3px; }
 .button-primary:hover { background: var(--accent-dark); }
 .button-primary svg { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
 .session-actions .button-primary { flex: 1; }
+#start-from-setup { display: none; }
 .button-quiet { background: var(--sage); }
 .button-quiet:hover { background: #dfe7d5; }
 .button-outline { background: transparent; border-color: #b9c6b8; padding: 9px 17px; min-height: 44px; font-size: 13px; }
@@ -180,6 +181,8 @@ body[data-pacing="own"] #phase-count { display: none; }
   .button { min-height: 46px; }
   .comfort-note { margin-top: 10px; font-size: 11px; }
   .control-panel { padding: 8px 1px 0; }
+  #setup:enabled #start-from-setup { display: flex; width: 100%; margin: 4px 0 16px; }
+  #setup-time { font-variant-numeric: tabular-nums; font-weight: 400; }
   .panel-heading { margin-bottom: 4px; }
   .technique-description { margin: 0 0 11px; }
   .preset { min-height: 62px; padding: 8px 3px; gap: 3px; }
