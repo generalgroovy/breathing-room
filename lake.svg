@@ -1,0 +1,102 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 410" preserveAspectRatio="none">
+  <title>Mountains reflected in a quiet lake</title>
+  <defs>
+    <linearGradient id="lake" x2="0" y2="1">
+      <stop stop-color="#f8dda8"/><stop offset=".25" stop-color="#e4d8ae"/>
+      <stop offset=".66" stop-color="#a1b9a2"/><stop offset="1" stop-color="#6e9990"/>
+    </linearGradient>
+    <linearGradient id="mist" x2="0" y2="1">
+      <stop stop-color="#94ab93"/><stop offset="1" stop-color="#f3dbac"/>
+    </linearGradient>
+    <linearGradient id="near" x2="0" y2=".92">
+      <stop stop-color="#537c70"/><stop offset="1" stop-color="#89a28a"/>
+    </linearGradient>
+    <linearGradient id="light" x2="0" y2="1">
+      <stop stop-color="#ffebba"/><stop offset=".64" stop-color="#fff1bc" stop-opacity=".85"/><stop offset="1" stop-color="#ffe2a1" stop-opacity=".1"/>
+    </linearGradient>
+    <linearGradient id="reflection" x2="0" y2="1">
+      <stop stop-color="#577f72" stop-opacity=".72"/><stop offset="1" stop-color="#497769" stop-opacity=".04"/>
+    </linearGradient>
+    <filter id="grain" x="0%" y="0%" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency=".78" numOctaves="3" stitchTiles="stitch"/>
+      <feColorMatrix type="saturate" values="0"/>
+    </filter>
+    <path id="fir" d="M0 0 -2 -1 -2 -9 -16 -7 -10 -12 -15 -10 -8 -19 -15 -17 -7 -26 -12 -24 -6 -32 -11 -31 -5 -39 -9 -38 -4 -46 -6 -45 -2 -55 -4 -54 0 -69 3 -55 2 -56 6 -45 4 -46 8 -39 5 -40 10 -31 5 -33 12 -23 7 -25 14 -16 7 -18 15 -10 11 -11 17 -6 2 -9 2 0Z"/>
+    <g id="wood">
+      <use href="#fir" transform="translate(0 1) scale(.8)"/>
+      <use href="#fir" transform="translate(8 1) scale(.62 .84)"/>
+      <use href="#fir" transform="translate(18 0) scale(.9 1.15)"/>
+      <use href="#fir" transform="translate(26 3) scale(.62 .7)"/>
+      <use href="#fir" transform="translate(34 2) scale(.75 .99)"/>
+      <use href="#fir" transform="translate(42 4) scale(.9 .68)"/>
+      <use href="#fir" transform="translate(50 3) scale(.8 .73)"/>
+    </g>
+    <path id="bird" d="M0 0Q6 0 10 5Q12 -1 20 -3Q13 1 11 8L9 8Q6 3 0 0"/>
+  </defs>
+
+  <!-- Wisps and far peaks leave the centre clear for the live guide. -->
+  <g fill="#fffae7" opacity=".47">
+    <path d="M-10 108Q20 104 69 102Q99 103 138 107L178 110 86 110 45 114 -10 113Z"/>
+    <path d="M112 123L158 119 173 120 224 124 181 124 147 126Z"/>
+    <path d="M442 148Q492 145 514 140L535 140 558 137 607 142 677 143 601 148 569 146 540 150Z"/>
+    <path d="M598 124L674 118 705 119 734 114V123L680 126Z"/>
+  </g>
+  <g fill="#47685b">
+    <use href="#bird" transform="translate(484 91) rotate(7) scale(.82)"/>
+    <use href="#bird" transform="translate(511 77) rotate(-5) scale(.65)"/>
+    <use href="#bird" transform="translate(536 93) rotate(10) scale(.5)"/>
+  </g>
+  <path fill="#d0c8a4" d="M0 147L52 167 86 162 106 164 129 177 143 176 163 186 187 189 210 201 239 205 256 216 280 219 301 230 324 237 350 247 379 249 418 237 449 232 462 224 493 218 517 202 542 197 557 188 603 176 619 177 651 158 668 155 712 130H720V291H0Z"/>
+  <path fill="url(#mist)" d="M0 135L27 142 49 154 65 156 85 168 106 176 149 198 174 207 196 218 212 219 243 231 277 236Q298 246 353 257L390 259Q434 247 467 242L520 217 531 216 582 195 622 192 639 186 658 175 682 163 719 158 730 151V289H0Z"/>
+  <path fill="#94a88d" d="M720 159Q700 164 669 182L643 190 619 201 585 210 557 223 524 234 500 245 456 253 435 261 390 270H720Z"/>
+  <path fill="#829e89" d="M0 171L17 181 39 186 64 198 89 206 103 213 143 222 170 230 194 242 222 248 264 260 316 266 334 273H0Z"/>
+  <path fill="url(#near)" d="M0 192L36 207 59 210 79 218 100 230 128 232 166 248 183 250 217 262 282 269 294 274H0ZM720 193L695 195 647 215 626 221 607 230 589 234 552 254 501 261 470 269 438 275H720Z"/>
+  <path fill="url(#lake)" d="M0 272H720V410H0Z"/>
+  <path fill="url(#reflection)" d="M0 277L299 274 265 279 230 281 243 284 205 285 194 289 158 292 130 298 100 304 0 328ZM720 273L422 275 458 279 474 282 454 283 518 286 522 290 561 293 600 300 620 312 720 336Z"/>
+  <path fill="url(#light)" d="M313 273H412L389 276 410 277 381 279 417 281 381 284 398 286 389 290 432 293 392 296 422 298 381 301 413 303 383 306 419 311 396 315 441 318 406 322 441 326 404 329 458 334 420 340 431 345 403 351 444 357 417 362 477 370 414 373 465 381 422 386 481 401 428 409H271L295 401 241 392 307 384 259 377 301 369 257 361 319 356 281 350 300 344 261 340 304 335 283 330 325 327 280 322 320 318 294 315 337 311 307 308 325 304 296 299 328 295 304 291 333 289 316 286 335 283 298 280 330 277Z"/>
+  <g fill="none" stroke="#fff3cd" stroke-linecap="round">
+    <path d="M234 283h69m21 0h19m43 4h60m-178 5h46m71 1h45m-117 9h70m42 3h42m-177 6h55m16 0h26m-86 12h32m47 2h48m-118 6h55m36 10h49m-106 5h33m-70 13h47m16 17h48" stroke-width="2"/>
+    <path d="M163 291h39m257-1h58m-367 15h133m-73 6h39m202 0h72m-299 7h45m130 2h53m-270 12h64m10 3h85m182 1h94m-411 14h115m160 4h92m-296 14h108m103 12h87m-388 9h115m25 11h133" opacity=".68" stroke-width="1.5"/>
+  </g>
+  <path fill="#527e6e" d="M0 229L60 234 88 246 155 262 192 269 212 270 226 274 247 275 257 278H0ZM720 215L698 224 661 241 636 246 622 253 571 261 551 269 470 274 459 277H720Z"/>
+  <g fill="#527e6e">
+    <use href="#wood" transform="translate(92 255) scale(.43 .32)"/>
+    <use href="#wood" transform="translate(120 259) scale(.46 .27)"/>
+    <use href="#wood" transform="translate(145 266) scale(.63 .22)"/>
+    <use href="#wood" transform="translate(175 271) scale(.63 .18)"/>
+    <use href="#wood" transform="translate(205 275) scale(.48 .13)"/>
+    <use href="#wood" transform="translate(567 266) scale(.75 .32)"/>
+    <use href="#wood" transform="translate(613 259) scale(.62 .36)"/>
+    <use href="#wood" transform="translate(531 273) scale(.7 .2)"/>
+    <use href="#wood" transform="translate(498 275) scale(.6 .14)"/>
+  </g>
+  <path fill="#38665b" d="M720 235L691 248 660 255 629 268 597 275 575 282 542 284 532 288H720ZM0 230L30 240 65 260 88 264 126 279 160 281 180 287 203 289 211 292H0Z"/>
+  <g fill="#38665b">
+    <use href="#wood" transform="translate(61 269) scale(.78 .55)"/>
+    <use href="#wood" transform="translate(100 280) scale(.52 .44)"/>
+    <use href="#wood" transform="translate(126 284) scale(.65 .29)"/>
+    <use href="#wood" transform="translate(156 288) scale(.5 .2)"/>
+    <use href="#wood" transform="translate(563 285) scale(.55 .26)"/>
+    <use href="#wood" transform="translate(590 278) scale(.55 .43)"/>
+    <use href="#wood" transform="translate(613 270) scale(.9 .54)"/>
+    <use href="#wood" transform="translate(655 263) scale(.88 .78)"/>
+  </g>
+  <path fill="#416f66" d="M0 293L191 292 182 296 133 298 145 302 114 305 105 316 66 328 0 347ZM720 288H542L585 292 563 295 611 298 592 302 629 306 638 316 668 324 720 336Z" opacity=".55"/>
+  <path d="M0 252L54 271 80 285 94 292 108 296 131 307 149 309 165 316 124 320 87 319 33 325 0 326ZM721 240L692 266 665 263 642 286 628 293 602 300 577 307 562 311 614 312 720 320Z" fill="#204f48"/>
+  <g fill="#204f48">
+    <use href="#wood" transform="translate(-8 274) scale(1.47 1.33)"/>
+    <use href="#fir" transform="translate(40 283) scale(1.2 1.7)"/>
+    <use href="#fir" transform="translate(70 294) scale(.97 1.4)"/>
+    <use href="#wood" transform="translate(63 300) scale(.93 .79)"/>
+    <use href="#wood" transform="translate(94 307) scale(.81 .53)"/>
+    <use href="#wood" transform="translate(122 313) scale(.51 .36)"/>
+    <use href="#wood" transform="translate(601 302) scale(.7 .48)"/>
+    <use href="#wood" transform="translate(635 295) scale(.8 .86)"/>
+    <use href="#wood" transform="translate(664 278) scale(1.1 1.1)"/>
+    <use href="#fir" transform="translate(695 277) scale(1.18 1.7)"/>
+    <use href="#fir" transform="translate(715 271) scale(1.14 1.98)"/>
+  </g>
+  <path fill="#32615a" opacity=".68" d="M0 323L161 316 139 320 145 322 123 325 136 331 103 333 119 336 88 339 91 343 46 348 51 358 0 368ZM720 311H560L597 315 574 319 622 321 613 324 634 330 624 333 646 340 682 348 665 354 720 364Z"/>
+  <path fill="#23564f" opacity=".45" d="M0 341L82 343 55 345 159 351 53 352 67 355 0 360ZM720 333L649 336 680 338 605 341 660 344 639 346 720 348ZM0 380L115 374 83 381 184 383 92 384 51 390 0 389ZM720 371L604 377 636 379 532 384 610 386 531 395 720 397Z"/>
+  <rect width="720" height="410" filter="url(#grain)" opacity=".14"/>
+</svg>

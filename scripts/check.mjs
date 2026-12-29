@@ -6,7 +6,7 @@ try {
   const runtime = await readRuntime();
   const modules = [
     ...RUNTIME_FILES.filter(file => file.endsWith('.mjs')),
-    'scripts/runtime.mjs', 'scripts/check.mjs', 'scripts/build.mjs', 'scripts/serve.mjs',
+    'scripts/runtime.mjs', 'scripts/check.mjs', 'scripts/build.mjs', 'scripts/serve.mjs', 'scripts/browser.cjs',
   ];
   for (const file of modules) {
     const result = spawnSync(process.execPath, ['--check', path.join(ROOT, file)], { stdio: 'inherit' });
@@ -27,6 +27,10 @@ try {
   for (const [name, bytes] of runtime) {
     if (!name.endsWith('.mjs')) continue;
     const source = bytes.toString('utf8');
+    // Check literal DOM references in the controller and view at build time.
+    for (const [, id] of source.matchAll(/\$\(['"]([\w-]+)['"]\)/g)) {
+      if (!ids.includes(id)) throw new Error(`Missing HTML id "${id}" used in ${name}`);
+    }
     for (const imported of source.matchAll(/(?:from\s*|import\s*\()\s*['"]\.\/([^'"]+)['"]/g)) {
       if (!RUNTIME_FILES.includes(imported[1])) throw new Error(`Module omitted from deployment: ${imported[1]}`);
     }

@@ -6,6 +6,7 @@ export const ROOT = fileURLToPath(new URL('../', import.meta.url));
 export const RUNTIME_FILES = Object.freeze([
   'index.html', 'styles.css', 'icon.svg', 'manifest.webmanifest',
   'app.mjs', 'model.mjs', 'audio.mjs', 'session.mjs', 'screen.mjs',
+  'preferences.mjs', 'view.mjs', 'techniques.mjs', 'lake.svg',
 ]);
 
 export async function readRuntime() {
