@@ -1,5 +1,39 @@
 # Release checks
 
+## 1.4.0 — recoverable practice and private links
+
+Local baseline **5aec853** on `codex/initial`. The two hosted copies matched all nine starting files. The repository history records why a single timing circle, optional counts and comfort-led language matter. The new scene keeps the cue singular and the lake stationary. No new breathing protocol was added.
+
+| Check | Before | 1.4.0 candidate |
+| --- | --- | --- |
+| Node test cases | 74 | 91, including 12,500 guided link round trips within one test |
+| Guided duration options directly available | 5 | 20, with four quick choices |
+| Pause at 17 seconds of a 5/5 session, desktop and setup displays | 00:43 and 00:50 | Both show 00:50 on resume |
+| Choosing the current rhythm while paused | Reset to idle | Stays paused |
+| Incoming 5/5 link without holds over saved Box | Retains both old holds | Zero holds and a temporary draft |
+| Practice-card mutations in 600 frames | 6,602 total, 3,602 content | 628 total, 16 content |
+| Selected preset timing contrast, light theme | 4.25 to 1, axe violation | Clears the 4.5 to 1 threshold |
+| Uncompressed runtime | 9 files, 74,359 bytes | 13 files, 96,395 bytes |
+
+### Method and acceptance
+
+- Node 24 on Windows. The standard checks have no package dependencies. The release workflow separately uses Node 22. Inspect an individual run for its actual CI and deployment results.
+- [Browser harness](scripts/browser.cjs) with Playwright 1.57.0 on Chrome 159 and Edge 159. Each used a fresh context. It covers exact and interrupted timers, a gap over two seconds, duplicate hiding events, reduced motion, validation, custom timing recovery across reload, pause retention, late clipboard refusal, dialog fallback, focus and keyboard actions.
+- For the mutation comparison, start muted, dispatch three one-second preparation ticks, then sample the practice card with a MutationObserver during 600 animation callbacks at 1,000 / 60 ms from the same base timestamp. The regression budgets are under 1,000 total mutations and under 50 non-attribute mutations. These counts measure DOM changes. They cannot establish an energy or frame-rate improvement.
+- In a separate Chrome run using real time, the muted default guide displayed six inhale/exhale pairs and reached natural completion after the three-second preparation and one minute of practice. A separate interrupted run paused after a frame gap. That behavior is intentional.
+- Checked idle layouts at 17 viewport sizes from 280 to 1,920 CSS pixels wide, including 844 × 390 landscape. No horizontal document overflow. The main start button fit in the first viewport. Visually inspected desktop, mobile, paused and dark focus layouts.
+- axe-core 4.11.0 with WCAG A/AA tags through 2.2. The baseline had a selected-timing contrast violation. No violations were reported in the tested light desktop, light mobile, paused dark, expanded light and dark settings, or dark focus views. Automated scans cover a subset of accessibility requirements.
+- No physical phone, native screen reader, real lock-screen transition, listening comfort, medical review or clinical outcome was verified. Visibility loss and clipboard failures were simulated. Audio unit tests use a controlled context. The two desktop browsers share the Chromium engine.
+
+### Design and engineering references
+
+- [Breathly](https://breathly.app/) centres the exercise after choosing a technique. [Breath Ball's editor](https://breathball.com/breathing-exercise/basics/how-to-add-your-own-breathing-exercises/) makes repeatable patterns useful. Breathing Room uses one recalled custom rhythm and a voluntary focus view to keep the first action simple.
+- The [W3C guidance on text contrast](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html) and [control contrast](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html) informed the updated text and form colors.
+- [NHS guidance](https://www.nhs.uk/mental-health/self-help/guides-tools-and-activities/breathing-exercises-for-stress/) supports comfortable, unforced practice with optional counting. A [controlled trial of breathing speed](https://www.nature.com/articles/s41598-023-49279-8) found no significant advantage of its slower condition for the primary stress outcome. The app keeps flexible timings and does not rank speeds or track performance.
+- [Animation frame timestamps](https://developer.mozilla.org/en-US/docs/Web/API/Window/requestAnimationFrame) and [page visibility changes](https://developer.mozilla.org/en-US/docs/Web/API/Page_Visibility_API) support separate handling of ordinary late frames and observed interruptions.
+
+## Historical checks
+
 ## 1.3.0 — direct controls and session states
 
 The interface uses a single breathing circle, flat surfaces and specific labels: Adjust timing, Safety & evidence, Paused, Session complete and Session stopped. Decorative rings and slogans were removed. Existing technique timing, research links, comfort guidance, optional pauses, audio cues and reduced-motion behavior are unchanged.
