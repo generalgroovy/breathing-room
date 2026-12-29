@@ -71,9 +71,10 @@ export class SoftAudio {
       // preserving the browser's user-activation window on mobile.
       if (!this._context) {
         this._context = this._factory();
-        this._master = this._context.createGain();
-        this._master.gain.setValueAtTime(this._volume / 60 * MAX_GAIN, this._context.currentTime);
-        this._master.connect(this._context.destination);
+        const master = this._context.createGain();
+        master.gain.setValueAtTime(this._volume / 60 * MAX_GAIN, this._context.currentTime);
+        master.connect(this._context.destination);
+        this._master = master;
       }
       if (this._context.state !== 'running') await this._context.resume();
       if (epoch !== this._epoch || this._disposed) return false;
@@ -81,9 +82,13 @@ export class SoftAudio {
       return this.ready;
     } catch {
       if (epoch === this._epoch) this._unlocked = false;
-      // A blocked resume can be retried by another tap. A broken constructor
-      // cannot provide cues, but must not prevent the breathing exercise.
-      if (!this._context || !this._master) this._failed = true;
+      // Resume may be retried. Never reuse a partially connected output graph.
+      if (!this._master) {
+        this._failed = true;
+        const context = this._context;
+        this._context = null;
+        try { await context?.close(); } catch { /* Closing is best-effort. */ }
+      }
       return false;
     }
   }

@@ -125,6 +125,33 @@ test('construction errors and rejected resume are handled; another gesture can r
   assert.equal(await audio.unlock(), true);
 });
 
+test('a failed master connection cannot report ready on a later tap', async () => {
+  const context = new FakeContext('running');
+  const master = context.createGain();
+  master.connect = () => { throw new Error('output unavailable'); };
+  context.createGain = () => master;
+  const audio = new SoftAudio({ contextFactory: () => context });
+  assert.equal(await audio.unlock(), false);
+  assert.equal(context.state, 'closed');
+  assert.equal(audio.status, 'unavailable');
+  assert.equal(await audio.unlock(), false);
+  assert.equal(audio.ready, false);
+  assert.equal(audio.cue('inhale'), false);
+  assert.equal(context.oscillators.length, 0);
+  await audio.dispose();
+});
+
+test('cleanup failure after partial audio initialization still allows silent practice', async () => {
+  const context = new FakeContext();
+  context.createGain = () => { throw new Error('no gain node'); };
+  context.close = async () => { throw new Error('already closed'); };
+  const audio = new SoftAudio({ contextFactory: () => context });
+  assert.equal(await audio.unlock(), false);
+  assert.equal(audio.available, false);
+  assert.equal(audio.cue('complete'), false);
+  await audio.dispose();
+});
+
 test('stop invalidates an in-flight unlock and never queues a delayed cue', async () => {
   let finish;
   const context = new FakeContext();

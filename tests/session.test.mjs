@@ -20,7 +20,11 @@ function advance(clock, target) {
 test('new clock is idle and provides a complete safe snapshot', () => {
   const clock = new SessionClock();
   assert.equal(clock.status, 'idle');
-  assert.deepEqual(Object.keys(clock.snapshot()).sort(), ['completedNaturally', 'elapsedMs', 'frame', 'interrupted', 'readyRemainingMs', 'status']);
+  assert.deepEqual(Object.keys(clock.snapshot()).sort(), [
+    'completedNaturally', 'elapsedMs', 'frame', 'interrupted', 'pauseReason', 'readyRemainingMs', 'resumeMs', 'status',
+  ]);
+  assert.equal(clock.snapshot().pauseReason, null);
+  assert.equal(clock.snapshot().resumeMs, 0);
   assert.equal(clock.snapshot().frame.phaseId, 'inhale');
   assert.equal(clock.elapsedMs, 0);
   assert.equal(clock.snapshot().readyRemainingMs, 0);
@@ -75,9 +79,50 @@ test('pause safely samples a short observed gap and then freezes', () => {
   const paused = clock.pause(4500);
   assert.equal(paused.status, 'paused');
   assert.equal(paused.elapsedMs, 1500);
+  assert.equal(paused.pauseReason, 'manual');
+  assert.equal(paused.resumeMs, 0);
   assert.equal(paused.interrupted, false);
   assert.deepEqual(clock.tick(90000), paused);
   assert.deepEqual(clock.pause(90000), paused);
+  assert.deepEqual(clock.pause(90000, 'hidden'), paused);
+});
+
+test('external pauses keep their first reason until resume, finish or reset', () => {
+  for (const reason of ['hidden', 'audio', 'gap']) {
+    const clock = new SessionClock();
+    start(clock);
+    const running = advance(clock, 15300);
+    assert.equal(running.resumeMs, running.elapsedMs);
+    const paused = clock.pause(15500, reason);
+    assert.equal(paused.pauseReason, reason);
+    assert.equal(paused.interrupted, true);
+    assert.equal(paused.elapsedMs, 12500);
+    assert.equal(paused.resumeMs, 10000);
+    assert.deepEqual(clock.pause(90000, 'audio'), paused);
+    assert.deepEqual(clock.pause(91000, 'hidden'), paused);
+    const resume = clock.prepare(93000);
+    assert.equal(resume.elapsedMs, paused.resumeMs);
+    assert.equal(resume.pauseReason, null);
+    assert.equal(resume.interrupted, false);
+    const interrupted = clock.pause(93500, reason);
+    assert.equal(interrupted.pauseReason, reason);
+    assert.equal(interrupted.resumeMs, paused.resumeMs);
+    const stop = clock.finish(100000);
+    assert.equal(stop.pauseReason, null);
+    assert.equal(stop.interrupted, false);
+    assert.equal(stop.resumeMs, stop.elapsedMs);
+    clock.prepare(110000);
+    clock.pause(110100, reason);
+    assert.equal(clock.reset().pauseReason, null);
+  }
+});
+
+test('unknown pause reasons fall back to manual', () => {
+  const clock = new SessionClock();
+  clock.prepare(0);
+  const paused = clock.pause(1000, 'unknown');
+  assert.equal(paused.pauseReason, 'manual');
+  assert.equal(paused.interrupted, false);
 });
 
 test('resume from a hold rewinds its whole cycle and runs a fresh preparation', () => {
@@ -86,7 +131,8 @@ test('resume from a hold rewinds its whole cycle and runs a fresh preparation', 
   advance(clock, 25500);
   assert.equal(clock.snapshot().frame.phaseId, 'holdIn');
   assert.equal(clock.elapsedMs, 21500);
-  clock.pause(25500);
+  const paused = clock.pause(25500);
+  assert.equal(paused.resumeMs, 16000);
   const resume = clock.prepare(50000);
   assert.equal(resume.status, 'preparing');
   assert.equal(resume.elapsedMs, 16000);
@@ -126,6 +172,24 @@ test('pausing an unobserved preparation ending does not count an unstarted breat
   assert.equal(paused.interrupted, false);
 });
 
+test('stop cannot start practice between the last countdown frame and the first cue', () => {
+  const clock = new SessionClock();
+  clock.prepare(0);
+  clock.tick(1250);
+  clock.tick(2800);
+  const ended = clock.finish(4100);
+  assert.equal(ended.elapsedMs, 0);
+  assert.equal(ended.status, 'complete');
+  assert.equal(ended.completedNaturally, false);
+  assert.equal(ended.readyRemainingMs, 0);
+  start(clock, 5000);
+  advance(clock, 20400);
+  const paused = clock.pause(20400);
+  clock.prepare(25000);
+  clock.tick(27000);
+  assert.equal(clock.finish(28500).elapsedMs, paused.resumeMs);
+});
+
 test('a gap over two seconds interrupts without counting unobserved time', () => {
   const clock = new SessionClock();
   start(clock);
@@ -134,6 +198,7 @@ test('a gap over two seconds interrupts without counting unobserved time', () =>
   assert.equal(interrupted.status, 'paused');
   assert.equal(interrupted.elapsedMs, 1000);
   assert.equal(interrupted.interrupted, true);
+  assert.equal(interrupted.pauseReason, 'gap');
   assert.equal(interrupted.completedNaturally, false);
   assert.deepEqual(clock.tick(1000000), interrupted);
   const resume = clock.prepare(1000000);
@@ -160,6 +225,7 @@ test('a suspended countdown pauses without silently starting a breath', () => {
   assert.equal(interrupted.status, 'paused');
   assert.equal(interrupted.elapsedMs, 0);
   assert.equal(interrupted.interrupted, true);
+  assert.equal(interrupted.pauseReason, 'gap');
   assert.equal(interrupted.readyRemainingMs, 0);
 });
 
@@ -171,6 +237,22 @@ test('pause after a long gap freezes the last reliable breathing sample', () => 
   assert.equal(paused.status, 'paused');
   assert.equal(paused.elapsedMs, 1500);
   assert.equal(paused.interrupted, true);
+  assert.equal(paused.pauseReason, 'gap');
+});
+
+test('a pause or stop at the observed end preserves natural completion', () => {
+  for (const action of ['pause', 'finish']) {
+    const clock = new SessionClock();
+    start(clock);
+    advance(clock, 62999);
+    const done = clock[action](63000);
+    assert.equal(done.status, 'complete');
+    assert.equal(done.completedNaturally, true);
+    assert.equal(done.elapsedMs, 60000);
+    assert.equal(done.resumeMs, 60000);
+    assert.equal(done.pauseReason, null);
+    assert.equal(done.interrupted, false);
+  }
 });
 
 test('natural completion is capped and stays complete under repeated operations', () => {
@@ -281,6 +363,7 @@ test('own-rhythm pause and resume preserve time without rewinding or prescribing
   advance(clock, 11555);
   const paused = clock.pause(11555);
   assert.equal(paused.elapsedMs, 7555);
+  assert.equal(paused.resumeMs, paused.elapsedMs);
   assert.equal(paused.frame.phaseId, 'natural');
   assert.equal(paused.frame.completedCycles, 0);
   const preparing = clock.prepare(50000);
