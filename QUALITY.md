@@ -1,5 +1,29 @@
 # Release checks
 
+## 1.5.0 — more ways to practise and an immediate exit from pacing
+
+Baseline **7fd8976** on `codex/initial`. The [six-app comparison](COMPARISON.md) and [evidence review](HEALTH.md) explain the scope. The tests below check software behavior.
+
+| Check | 1.4.0 | 1.5.0 local candidate |
+| --- | --- | --- |
+| Unit tests | 91 | 103, including 12,500 guided round trips in one test |
+| Equal, hold-free counts available without custom entry | 5 seconds | 3, 4 and 5 seconds each way |
+| Practices independent of breath attention | 0 | Grounding and Quiet timer |
+| Leave a guided hold without stopping the clock | Unavailable | Keeps the advertised end and cancels phase cues for the rest of the run |
+| Delayed first frame on a 2-second inhale | Could leave just 1 ms | Starts a full inhale when over 20% late |
+| Local recall | Last custom timing | Last custom timing plus five favourite practices with lengths |
+| Shared draft dismissal in another tab | Could replace a newer saved duration | Restores the latest saved choices without writing |
+| Uncompressed runtime | 13 files, 96,395 bytes | 13 files, 118,657 bytes |
+| Practice-card mutations in 600 frames | 628 total, 16 content | 628 total, 16 content |
+
+### Method and limitations
+
+- Node 24, Chrome 159, Edge and Playwright. [Browser regressions](scripts/browser.cjs) use real controls with deterministic frame timestamps. They cover switching senses, preserving the original finish during a quiet remainder, disabling cues, scroll-away exits, keyboard focus, rejected saves, mute retention under quota failure, two tabs and same-document links. Audio assertions in the new scenarios observe cue requests. They cannot establish speaker output or perceived loudness.
+- A separate muted real-time Chrome run reported 12 alternating inhale and exhale cues and 01:00 elapsed. It reached completion about 63.1 seconds after the start gesture, including the three-second preparation. This is one observation on one computer.
+- Seven targeted axe scans reported no violations in the tested states, including an active hold, a quiet remainder, a paused session, grounding, scrolled controls and dark mode. Eleven viewport and text-size combinations from 320 to 1,366 CSS pixels wide showed no horizontal document or control overflow. The enlarged samples changed the root text size. These checks cover selected states and rules. They do not establish accessibility conformance, TalkBack behavior or user comfort.
+- A missed transition can pause a busy device. The one-fifth threshold is a software tolerance. The counts, time bounds and comfort controls have no clinical validation. Priority follow-ups are hands-on accessibility sessions, review with a qualified clinician and usability testing with people who find breathing cues uncomfortable.
+
+
 ## 1.4.0 — recoverable practice and private links
 
 Local baseline **5aec853** on `codex/initial`. The two hosted copies matched all nine starting files. The repository history records why a single timing circle, optional counts and comfort-led language matter. The new scene keeps the cue singular and the lake stationary. No new breathing protocol was added.
