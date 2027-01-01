@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DEFAULTS, normalizeSettings } from '../model.mjs';
-import { readLink, withoutLink, sessionURL, readPreferences, samePlan, selectedPractice, timingOf } from '../preferences.mjs';
+import { readLink, withoutLink, sessionURL, readPreferences, samePlan, selectedPractice, timingOf, practiceKey, readFavourites, recallPractice } from '../preferences.mjs';
 
 const page = 'https://example.org/play/breathing-room/';
 const box = normalizeSettings({ preset: 'box', minutes: 20, sound: false, volume: 0, motion: 'still', showSeconds: true });
@@ -11,7 +11,7 @@ test('legacy links never pick up local holds, length or URL device overrides', (
   const { settings, adjusted } = load('inhale=3&exhale=3&sound=1&motion=auto&volume=60&showSeconds=false');
   assert.equal(settings.minutes, 1);
   assert.deepEqual(timingOf(settings), { inhale: 3, exhale: 3, holdIn: 0, holdOut: 0 });
-  assert.equal(selectedPractice(settings), 'custom');
+  assert.equal(selectedPractice(settings), 'easy');
   assert.equal(adjusted, false);
   for (const key of ['sound', 'volume', 'motion', 'showSeconds']) assert.equal(settings[key], box[key]);
 });
@@ -38,8 +38,9 @@ test('every supported time and guided pattern round trips without leaking unrela
       for (let minutes = 1; minutes <= 20; minutes++) {
         const original = normalizeSettings({ inhale, exhale, holdIn, holdOut, minutes });
         const url = new URL(sessionURL(page + '?private=123#local', original));
-        assert.deepEqual([...url.searchParams.keys()], ['pacing', 'inhale', 'holdIn', 'exhale', 'holdOut', 'minutes']);
-        assert.equal(url.hash, '');
+        assert.deepEqual([...new URLSearchParams(url.hash.slice('#session='.length)).keys()], ['pacing', 'inhale', 'holdIn', 'exhale', 'holdOut', 'minutes']);
+        assert.equal(url.search, '');
+        assert.ok(url.hash.startsWith('#session='));
         assert.equal(samePlan(readLink(url, box).settings, original), true);
       }
     }
@@ -47,10 +48,10 @@ test('every supported time and guided pattern round trips without leaking unrela
 });
 
 test('self-paced links share no phase timings and do not replace saved guided fields', () => {
-  for (const practice of ['sigh', 'mindful']) {
+  for (const practice of ['sigh', 'mindful', 'grounding', 'quiet']) {
     const original = normalizeSettings({ pacing: 'own', minutes: 7, practice });
     const url = new URL(sessionURL(page, original));
-    assert.deepEqual([...url.searchParams.keys()], ['pacing', 'practice', 'minutes']);
+    assert.deepEqual([...new URLSearchParams(url.hash.slice('#session='.length)).keys()], ['pacing', 'practice', 'minutes']);
     const { settings } = readLink(url, box);
     assert.deepEqual(timingOf(settings), timingOf(box));
     assert.equal(samePlan(settings, original), true);
@@ -106,9 +107,55 @@ test('no-op and device changes preserve progress, timing and practice changes do
 
 test('unpaced records from older releases retain their previous guided custom rhythm', () => {
   const rhythm = { inhale: 3, holdIn: 1, exhale: 5, holdOut: 2 };
-  for (const practice of ['sigh', 'mindful']) {
+  for (const practice of ['sigh', 'mindful', 'grounding', 'quiet']) {
     const prefs = readPreferences(JSON.stringify({ pacing: 'own', practice, ...rhythm, settingsVersion: 2 }));
     assert.deepEqual(prefs.custom, rhythm);
     assert.equal(selectedPractice(prefs.settings), practice);
   }
+});
+
+test('named pace buttons preserve the old 3/3 and 4/4 custom slot', () => {
+  for (const preset of ['easy', 'even']) {
+    const custom = timingOf(normalizeSettings({ preset }));
+    const saved = readPreferences(JSON.stringify({ ...box, custom }));
+    assert.deepEqual(saved.custom, custom);
+    assert.equal(selectedPractice(normalizeSettings(custom)), preset);
+    assert.equal(readPreferences(JSON.stringify(normalizeSettings(custom))).custom, null);
+  }
+});
+
+test('fragments reject ambiguous sources, mixed modes, invalid or duplicated settings', () => {
+  for (const url of ['?inhale=5&exhale=5#session=pacing=own&minutes=5',
+    '#session=', '#session=minutes=1', '#session=pacing=own&minutes=2&holdOut=3',
+    '#session=pacing=guided&minutes=1&inhale=5&exhale=5&practice=sigh',
+    '#session=pacing=own&minutes=1&practice=grounding&practice=sigh']) {
+    assert.equal(readLink(new URL(page + url), box).invalid, true, url);
+  }
+  assert.equal(withoutLink(page + '?from=email#session=pacing=own&minutes=1').href, page + '?from=email');
+  assert.equal(readLink(new URL(page + '#main'), box), null);
+});
+
+test('only canonical practices enter the local list and invalid entries cannot change device choices', () => {
+  const keys = Array.from({ length: 6 }, (_, i) => practiceKey({ ...box, minutes: i + 1 }));
+  const invalid = [null, 24, {}, '', 'minutes=1', keys[1] + '&theme=dark', keys[0] + '&sound=1', keys[5] + '8'];
+  const favs = readFavourites(JSON.stringify([...invalid, keys[0], ...keys]));
+  assert.deepEqual(favs, keys.slice(0, 5));
+  const local = { ...DEFAULTS, endOnly: true };
+  for (const key of favs) {
+    const recalled = recallPractice(key, local);
+    assert.equal(recalled.endOnly, true);
+    assert.equal(recalled.sound, true);
+    assert.equal(recalled.preset, 'box');
+    assert.equal(practiceKey(recalled), key);
+  }
+  for (const raw of [null, '[]', '{}', 'bad', '[', ' '.repeat(4100)]) assert.deepEqual(readFavourites(raw), []);
+});
+
+test('a shared link never prescribes sound or reveals favourites or progress', () => {
+  const item = { ...box, pacing: 'own', practice: 'grounding', endOnly: true, elapsedMs: 2000, favourites: [box] };
+  const url = new URL(sessionURL(page + '?unrelated=true#private', item));
+  assert.equal(url.href, page + '#session=pacing=own&practice=grounding&minutes=20');
+  assert.equal(readLink(url, DEFAULTS).settings.endOnly, false);
+  assert.equal(readPreferences(JSON.stringify(item)).settings.endOnly, true);
+  assert.equal(normalizeSettings({ endOnly: 'false' }).endOnly, false);
 });

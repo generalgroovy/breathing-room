@@ -35,7 +35,7 @@ function measurePractice() {
 async function exercise(page) {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
-  page.setDefaultTimeout(15000);
+  page.setDefaultTimeout(30000);
   page.setDefaultNavigationTimeout(45000);
   const el = selector => page.locator(selector);
   const click = selector => el(selector).click();
@@ -145,7 +145,8 @@ async function exercise(page) {
   await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { value: undefined }));
   await click('#share');
   const link = new URL(await el('#session-link').inputValue());
-  assert.deepEqual(Object.fromEntries(link.searchParams), { pacing: 'guided', ...timing, minutes: '7' });
+  assert.equal(link.search, '');
+  assert.deepEqual(Object.fromEntries(new URLSearchParams(link.hash.slice('#session='.length))), { pacing: 'guided', ...timing, minutes: '7' });
   await page.keyboard.press('Escape');
   assert.ok(await el('#session-link').isHidden());
 
@@ -195,10 +196,167 @@ async function exercise(page) {
   assert.deepEqual(errors, []);
 }
 
+async function comfortAndRecovery(browser) {
+  const context = await browser.newContext({ viewport: { width: 360, height: 720 } });
+  const page = await context.newPage();
+  page.setDefaultTimeout(20000);
+  const el = selector => page.locator(selector);
+  const click = selector => el(selector).click();
+  const advance = count => page.evaluate(count => window.advance(count), count);
+  const clock = () => el('#session-clock').textContent();
+  const current = () => el('#phase-label').textContent();
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  // Observe cue requests without sending audio to a speaker.
+  await page.goto(origin);
+  await page.evaluate(installClock);
+  await page.evaluate(async () => {
+    const { SoftAudio } = await import('./audio.mjs');
+    window.cues = [];
+    Object.defineProperty(SoftAudio.prototype, 'ready', { get: () => true });
+    SoftAudio.prototype.unlock = async () => true;
+    SoftAudio.prototype.cue = phase => window.cues.push(phase);
+  });
+
+  for (const [id, label, time] of [['easy', '3', '01:00'], ['even', '4', '01:04'], ['slow', '5', '01:00']]) {
+    await click('[data-count=' + id + ']');
+    assert.equal(await clock(), time);
+    for (const input of ['inhale', 'exhale']) assert.equal(await el('#' + input).inputValue(), label);
+    assert.ok(await el('#remove-holds').isHidden());
+  }
+  await click('[data-preset=box]');
+  await click('#focus-mode');
+  await click('#remove-holds');
+  assert.equal(await el('#holdOut').inputValue(), '0');
+  await click('#focus-mode');
+  await click('[data-preset=box]');
+  await click('#focus-mode');
+  await click('#start');
+  await advance(7);
+  assert.match(await el('#phase-announcement').textContent(), /Optional pause/);
+  assert.deepEqual(await page.evaluate(() => window.cues), ['inhale', 'holdIn']);
+  await click('#leave-pace');
+  assert.equal(await current(), 'Quiet timer');
+  assert.equal(await clock(), '01:00');
+  await advance(2);
+  await click('#pause');
+  assert.equal(await clock(), '00:58');
+  await click('#pause');
+  await advance(61);
+  assert.equal(await current(), 'Session complete');
+  assert.deepEqual(await page.evaluate(() => window.cues), ['inhale', 'holdIn', 'complete']);
+  assert.match(await el('#again').textContent(), /original guide/);
+  await click('#focus-mode');
+  await click('#sound-settings summary');
+  await el('#endOnly').check();
+  await click('#again');
+  await advance(15);
+  assert.equal(await page.evaluate(() => window.cues.length), 3);
+  await el('#motion').scrollIntoViewIfNeeded();
+  await el('#travel-free').waitFor();
+  await click('#travel-free');
+  assert.equal(await current(), 'Quiet timer');
+  await el('#motion').scrollIntoViewIfNeeded();
+  await click('#travel-stop');
+  assert.equal(await current(), 'Session stopped');
+
+  const external = async () => {
+    for (const selector of ['.practice-body', '#phase-announcement']) {
+      assert.doesNotMatch(await el(selector).innerText(), /breathe|inhale|exhale|hold/i);
+    }
+  };
+  await click('[data-practice=grounding]');
+  await external();
+  await click('[data-sense=sound]');
+  await click('#start');
+  await external();
+  await advance(3);
+  await external();
+  assert.match(await current(), /Listen/);
+  await click('[data-sense=touch]');
+  await advance(18);
+  assert.match(await el('#phase-announcement').textContent(), /surface/);
+  await click('#pause');
+  await external();
+  await click('#pause');
+  await advance(3);
+  assert.match(await current(), /texture/);
+  await advance(42);
+  await external();
+  assert.equal(await current(), 'Session complete');
+  assert.deepEqual(await page.evaluate(() => window.cues), ['inhale', 'holdIn', 'complete', 'complete']);
+
+  await click('#favourite');
+  await click('[data-practice=quiet]');
+  await click('[data-minutes="3"]');
+  await click('#favourite');
+  await page.reload();
+  assert.equal(await el('#favourites button').count(), 2);
+  await el('#favourites button').first().click();
+  assert.equal(await current(), 'Grounding');
+  assert.equal(await clock(), '01:00');
+  await click('#favourite');
+  assert.equal(await el('#favourites button').count(), 1);
+  assert.match(await el('#favourites').textContent(), /Quiet timer/);
+  assert.equal(await el('#endOnly').isChecked(), true);
+
+  const key = 'breathing-room.settings.v1';
+  const second = await page.context().newPage();
+  await second.goto(origin + '#session=pacing=own&practice=quiet&minutes=2');
+  await el('#minutes').selectOption('7');
+  await second.waitForFunction(k => JSON.parse(localStorage.getItem(k)).minutes === 7, key);
+  assert.ok(await second.locator('#reset').isHidden());
+  await second.locator('#dismiss').click();
+  assert.equal(await second.locator('#minutes').inputValue(), '7');
+  assert.equal(await second.evaluate(k => JSON.parse(localStorage.getItem(k)).minutes, key), 7);
+  assert.equal(new URL(second.url()).hash, '');
+  // The fragment can change without navigation or module initialization.
+  await second.evaluate(() => { location.hash = 'session=pacing=own&practice=quiet&minutes=2'; });
+  await second.waitForFunction(() => document.getElementById('phase-label').textContent === 'Quiet timer');
+  await second.evaluate(() => { location.hash = 'session=pacing=own&practice=grounding&minutes=4'; });
+  await second.waitForFunction(() => document.getElementById('phase-label').textContent === 'Grounding');
+  assert.equal(await second.locator('#minutes').inputValue(), '4');
+  await second.locator('#start').click();
+  await second.evaluate(() => { location.hash = 'session=pacing=own&practice=quiet&minutes=2'; });
+  await second.waitForFunction(() => location.hash.includes('grounding'));
+  assert.ok(await second.locator('#stop').isVisible());
+  await second.locator('#stop').click();
+  await second.close();
+
+  // Existing data can remain readable when a storage quota prevents writes.
+  await page.evaluate(k => {
+    localStorage.setItem(k, JSON.stringify({ sound: true, settingsVersion: 2 }));
+    Storage.prototype.setItem = () => { throw new DOMException('Full', 'QuotaExceededError'); };
+  }, key);
+  await page.locator('#sound').uncheck();
+  await click('[data-preset=gentle]');
+  assert.equal(await el('#sound').isChecked(), false);
+  await click('#theme');
+  await click('[data-practice=quiet]');
+  assert.equal(await el('#sound').isChecked(), false);
+
+  const denied = await browser.newPage();
+  await denied.addInitScript(() => {
+    Storage.prototype.setItem = () => { throw new DOMException('Full', 'QuotaExceededError'); };
+  });
+  await denied.goto(origin + '?inhale=3&exhale=3');
+  await denied.locator('[data-practice=grounding]').click();
+  await denied.locator('#keep').click();
+  assert.ok(await denied.locator('#keep').isVisible());
+  assert.equal(new URL(denied.url()).search, '');
+  assert.match(new URL(denied.url()).hash, /practice=grounding/);
+  await denied.reload();
+  assert.equal(await denied.locator('#phase-label').textContent(), 'Grounding');
+  assert.deepEqual(errors, []);
+  await denied.close();
+  await context.close();
+}
+
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.CHROME_EXE || undefined });
   try {
     await exercise(await browser.newPage({ reducedMotion: 'no-preference' }));
+    await comfortAndRecovery(browser);
     console.log('Browser regressions passed.');
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

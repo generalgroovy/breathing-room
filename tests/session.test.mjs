@@ -59,6 +59,42 @@ test('a tick just after readiness counts only time after the preparation', () =>
   assert.equal(ready.frame.phaseProgress, 400 / 5000);
 });
 
+test('a late first cue gets a full inhale on start and after resuming a cycle', () => {
+  const clock = new SessionClock(createPlan({ inhale: 2, holdIn: 4, exhale: 2 }));
+  for (const now of [0, 20000]) {
+    const base = clock.prepare(now).elapsedMs;
+    assert.equal(base, now === 0 ? 0 : 8000);
+    clock.tick(now + 1000);
+    clock.tick(now + 2000);
+    clock.tick(now + 2999);
+    const first = clock.tick(now + 4999);
+    assert.equal(first.status, 'running');
+    assert.equal(first.elapsedMs, base);
+    assert.equal(first.frame.phaseId, 'inhale');
+    assert.equal(first.frame.phaseRemainingMs, 2000);
+    assert.equal(clock.tick(now + 5000).frame.phaseRemainingMs, 1999);
+    assert.equal(clock.tick(now + 6999).frame.phaseId, 'holdIn');
+    advance(clock, now + 13000);
+    clock.pause(now + 13000);
+  }
+});
+
+test('ordinary frame jitter never accumulates across cues or cycles', () => {
+  const plan = createPlan({ inhale: 2, holdIn: 1, exhale: 2, holdOut: 1, minutes: 2 });
+  const clock = new SessionClock(plan);
+  clock.prepare(0);
+  clock.tick(1500);
+  const cues = new Set();
+  for (let now = 3023; now < plan.durationMs + 3000; now += 37) {
+    const current = clock.tick(now);
+    assert.equal(current.status, 'running');
+    assert.equal(current.elapsedMs, now - 3000);
+    cues.add(current.frame.cycleNumber + ':' + current.frame.phaseId);
+  }
+  assert.equal(cues.size, plan.cycles * plan.phases.length);
+  assert.equal(clock.tick(plan.durationMs + 3000).completedNaturally, true);
+});
+
 test('repeated prepare does not reset an active countdown or running breath', () => {
   const clock = new SessionClock();
   clock.prepare(0);
@@ -215,6 +251,36 @@ test('exactly two seconds is observed and still advances normally', () => {
   assert.equal(running.elapsedMs, 1000);
   assert.equal(clock.tick(6000).elapsedMs, 3000);
   assert.equal(clock.snapshot().interrupted, false);
+});
+
+test('a delayed transition pauses before issuing a truncated cue or skipping a hold', () => {
+  for (const [timing, elapsed, gap] of [
+    [{ holdIn: 1 }, 1999, 1000], // One millisecond of a hold left.
+    [{ holdIn: 1 }, 1999, 1001], // An entire hold missed.
+    [{}, 1999, 2000],            // One millisecond of an exhale left.
+    [{}, 3999, 2000],            // Next cycle's inhale almost over.
+    [{ holdOut: 1 }, 58999, 1001], // The final hold missed at session end.
+  ]) {
+    const clock = new SessionClock(createPlan({ inhale: 2, exhale: 2, ...timing }));
+    start(clock);
+    advance(clock, 3000 + elapsed);
+    const interrupted = clock.tick(3000 + elapsed + gap);
+    assert.equal(interrupted.status, 'paused');
+    assert.equal(interrupted.pauseReason, 'gap');
+    assert.equal(interrupted.elapsedMs, elapsed);
+    assert.equal(interrupted.completedNaturally, false);
+    assert.equal(clock.prepare(90000).frame.phaseId, 'inhale');
+  }
+});
+
+test('own pace has no cue deadline during preparation or practice', () => {
+  const clock = new SessionClock(createPlan({ pacing: 'own' }));
+  clock.prepare(0);
+  clock.tick(1500);
+  clock.tick(2999);
+  assert.equal(clock.tick(4999).elapsedMs, 1999);
+  assert.equal(clock.tick(6999).elapsedMs, 3999);
+  assert.equal(clock.status, 'running');
 });
 
 test('a suspended countdown pauses without silently starting a breath', () => {
@@ -404,4 +470,68 @@ test('own rhythm freezes missing time on interruption and resumes from its saved
   assert.equal(resumed.interrupted, false);
   assert.equal(resumed.frame.phaseId, 'natural');
   assert.equal(resumed.frame.expansion, 0);
+});
+
+test('leave the pace during a hold, preserve the advertised rounded end and never resume cues implicitly', () => {
+  const original = createPlan({ preset: 'box', minutes: 1 });
+  const clock = new SessionClock(original);
+  start(clock);
+  assert.equal(advance(clock, 7400).frame.phaseId, 'holdIn');
+  const free = clock.leavePace(7590);
+  assert.equal(free.elapsedMs, 4590);
+  assert.equal(free.frame.remainingMs, 59410);
+  assert.equal(free.frame.phaseId, 'natural');
+  assert.equal(clock.plan.settings.practice, 'quiet');
+  assert.deepEqual(clock.plan.phases, []);
+  assert.equal(clock.pause(7600).resumeMs, 4600);
+  assert.equal(start(clock, 12000).elapsedMs, 4600);
+  assert.equal(advance(clock, 74399).frame.phaseId, 'natural');
+  assert.equal(clock.tick(74400).completedNaturally, true);
+  assert.equal(clock.free, true);
+  assert.equal(start(clock, 75000).frame.phaseId, 'inhale');
+  assert.equal(clock.free, false);
+  assert.equal(clock.plan, original);
+});
+
+test('a switch from pause restores actual elapsed time with no restart or hidden time', () => {
+  const clock = new SessionClock();
+  start(clock);
+  advance(clock, 6200);
+  assert.equal(clock.pause(6320).resumeMs, 0);
+  const free = clock.leavePace(24000);
+  assert.equal(free.status, 'paused');
+  assert.equal(free.resumeMs, 3320);
+  assert.equal(clock.leavePace(48000).elapsedMs, 3320);
+  assert.equal(start(clock, 50000).frame.phaseId, 'natural');
+  assert.equal(clock.tick(56000).pauseReason, 'gap');
+  assert.equal(clock.snapshot().resumeMs, 3320);
+});
+
+test('leave the pace during preparation or a stall, without issuing a new cue', () => {
+  const clock = new SessionClock();
+  assert.equal(clock.leavePace(0).status, 'idle');
+  clock.prepare(0);
+  assert.equal(clock.leavePace(1000).status, 'preparing');
+  assert.equal(clock.tick(3000).frame.phaseId, 'natural');
+  clock.reset();
+  assert.equal(clock.free, false);
+  start(clock);
+  assert.equal(clock.leavePace(5400).pauseReason, 'gap');
+  assert.equal(clock.plan.settings.pacing, 'own');
+  clock.finish(6000);
+  assert.equal(clock.leavePace(7000).status, 'complete');
+});
+
+test('grounding and quiet have no phases, breath prompts or motion across an entire session', () => {
+  for (const practice of ['grounding', 'quiet']) {
+    const clock = new SessionClock(createPlan({ preset: 'box', pacing: 'own', practice }));
+    start(clock);
+    for (let time = 3000; time <= 63000; time += 250) {
+      const frame = clock.tick(time).frame;
+      assert.doesNotMatch(frame.label, /breath|hale|hold/i);
+      assert.equal(frame.expansion, 0);
+      assert.equal(frame.cycleNumber, 0);
+    }
+    assert.equal(clock.completedNaturally, true);
+  }
 });

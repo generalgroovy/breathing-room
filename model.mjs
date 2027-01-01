@@ -7,10 +7,12 @@ export const PRESETS = Object.freeze([
   Object.freeze({ id: 'box', name: 'Box breathing', inhale: 4, holdIn: 4, exhale: 4, holdOut: 4, description: 'Equal breaths and optional gentle pauses.' }),
 ]);
 
+export const SELF_PACED = Object.freeze(['mindful', 'sigh', 'grounding', 'quiet']);
+
 export const DEFAULTS = Object.freeze({
   preset: 'slow', inhale: 5, holdIn: 0, exhale: 5, holdOut: 0,
   minutes: 1, sound: true, volume: 25, cue: 'bell', motion: 'auto',
-  pacing: 'guided', showSeconds: false, practice: 'mindful', settingsVersion: 2,
+  pacing: 'guided', showSeconds: false, endOnly: false, practice: 'mindful', settingsVersion: 2,
 });
 
 const TIMING_KEYS = Object.freeze(['inhale', 'holdIn', 'exhale', 'holdOut']);
@@ -64,6 +66,7 @@ export function normalizeSettings(input) {
     motion: DEFAULTS.motion,
     pacing: DEFAULTS.pacing,
     showSeconds: DEFAULTS.showSeconds,
+    endOnly: ownValue(source, 'endOnly') === true,
     practice: DEFAULTS.practice,
     settingsVersion: DEFAULTS.settingsVersion,
   };
@@ -78,7 +81,7 @@ export function normalizeSettings(input) {
   const showSeconds = ownValue(source, 'showSeconds');
   if (typeof showSeconds === 'boolean') result.showSeconds = showSeconds;
   const practice = ownValue(source, 'practice');
-  if (practice === 'mindful' || practice === 'sigh') result.practice = practice;
+  if (SELF_PACED.includes(practice)) result.practice = practice;
   // The name always describes the actual rhythm, including after an import.
   result.preset = PRESETS.find(preset => TIMING_KEYS.every(key => preset[key] === result[key]))?.id ?? 'custom';
   return result;
@@ -130,16 +133,17 @@ function boundedElapsed(value, durationMs) {
 export function frameAt(plan, elapsed) {
   const elapsedMs = boundedElapsed(elapsed, plan.durationMs);
   const remainingMs = plan.durationMs - elapsedMs;
+  const external = plan.settings.pacing === 'own' && ['grounding', 'quiet'].includes(plan.settings.practice);
   if (remainingMs === 0) {
     return {
-      complete: true, phaseId: null, label: 'Breathe naturally', phaseIndex: -1,
+      complete: true, phaseId: null, label: external ? 'Session complete' : 'Breathe naturally', phaseIndex: -1,
       phaseProgress: 1, phaseRemainingMs: 0, remainingMs: 0, elapsedMs,
       cycleNumber: plan.cycles, completedCycles: plan.cycles, expansion: 0,
     };
   }
   if (plan.settings.pacing === 'own') {
     return {
-      complete: false, phaseId: 'natural', label: 'Breathe at your own pace', phaseIndex: -1,
+      complete: false, phaseId: 'natural', label: external ? 'At your own pace' : 'Breathe at your own pace', phaseIndex: -1,
       phaseProgress: 0, phaseRemainingMs: 0, remainingMs, elapsedMs,
       cycleNumber: 0, completedCycles: 0, expansion: 0,
     };

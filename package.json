@@ -1,9 +1,9 @@
 {
   "name": "breathing-room",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "private": true,
   "type": "module",
-  "description": "A gentle, customizable breathing guide with soft audio cues.",
+  "description": "Adjustable breathing, sensory grounding and a quiet timer with optional cues.",
   "engines": { "node": ">=22" },
   "scripts": {
     "browser": "node scripts/browser.cjs",
